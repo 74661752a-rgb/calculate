@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>월급 시급 계산기</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+/* 휴대폰 화면 한 칼럼 (390px 기준). 넓은 화면에서는 가운데에 휴대폰 틀로 보임.
+   글자는 모두 16px 이상, 누르는 것은 모두 44px 이상, 진한(채워진) 단추는 한 화면에 하나(스위치)만 씀. */
+:root{
+  --page:#e4e8ec;--bg:#f3f5f7;--card:#fff;--ink:#16202a;--sub:#4f5d6a;
+  --line:#dfe5ea;--edge:#7a8794;            /* edge: 입력칸·스위치 테두리 (바탕과 3:1 이상) */
+  --accent:#0d6b5f;--accent-ink:#fff;--good:#0f7a3d;--bad:#b3261e;
+  --f:'Noto Sans KR',system-ui,sans-serif
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--page:#070b0f;--bg:#10171d;--card:#18222b;--ink:#eef2f5;--sub:#a9b6c2;--line:#2a3743;--edge:#7a8a98;--accent:#3fc4af;--accent-ink:#06211c;--good:#5dd48c;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--page:#070b0f;--bg:#10171d;--card:#18222b;--ink:#eef2f5;--sub:#a9b6c2;--line:#2a3743;--edge:#7a8a98;--accent:#3fc4af;--accent-ink:#06211c;--good:#5dd48c;--bad:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f);font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+main{padding:16px 16px 40px;display:flex;flex-direction:column;gap:14px;min-width:0}
+main>*{min-width:0}
+h1{font-size:20px;margin:0;font-weight:700}
+h2{font-size:18px;margin:0}
+p{overflow-wrap:anywhere}
+
+.top{display:flex;align-items:center;min-height:44px}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+.result{background:var(--accent);color:var(--accent-ink);border-radius:20px;padding:22px 20px}
+.result small{display:block;font-size:16px}
+.big{font-size:44px;font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums;margin:4px 0 2px;overflow-wrap:anywhere}
+.big .unit{font-size:20px;font-weight:700;margin-left:4px}
+.hint{font-size:16px;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mini{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.mini b{display:block;font-size:18px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mini span{font-size:16px;color:var(--sub)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:16px}
+label{font-size:16px;font-weight:500;display:block;margin-bottom:6px}
+.field{position:relative}
+.field input{width:100%;height:50px;border:1.5px solid var(--edge);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:20px;font-weight:700;padding:0 58px 0 14px;font-variant-numeric:tabular-nums}
+.field input[readonly]{border-style:dashed}
+.field input[aria-invalid="true"]{border-color:var(--bad)}
+.field em{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--sub);font-size:16px;pointer-events:none}
+input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.err{margin:6px 0 0;font-size:16px;line-height:1.4;color:var(--bad);font-weight:500}
+.err:empty{display:none}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.row>*{min-width:0}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sw p{margin:0;font-size:16px;font-weight:500}
+.sw small{display:block;color:var(--sub);font-size:16px;font-weight:400}
+.toggle{width:64px;height:44px;border-radius:22px;border:1.5px solid var(--edge);background:var(--edge);position:relative;cursor:pointer;flex:none;padding:0}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:34px;height:34px;border-radius:50%;background:#fff;transition:left .15s}
+.toggle[aria-checked="true"]{background:var(--accent);border-color:var(--accent)}
+.toggle[aria-checked="true"]::after{left:23px}
+.cmp{display:flex;flex-direction:column;gap:8px}
+.cmp div{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:16px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.panel .cmp div{background:var(--bg)}
+.cmp span{min-width:0}
+.cmp strong{font-variant-numeric:tabular-nums;text-align:right}
+.ok{color:var(--good)}.no{color:var(--bad)}
+.parts{display:flex;flex-direction:column;gap:12px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--edge)}
+.prow label{margin-bottom:4px}
+.prow .field input{height:46px;font-size:18px}
+.note{font-size:16px;color:var(--sub);line-height:1.6;margin:0}
+
+/* 컴퓨터 화면: 가운데에 휴대폰 모양 틀(안쪽 390px)로 보여 줌 */
+@media (min-width:600px){
+  html,body{background:var(--page)}
+  body{min-height:100vh;display:flex;justify-content:center;align-items:center;padding:24px 0}
+  .phone{width:410px;height:min(844px,calc(100vh - 48px));background:var(--bg);border:10px solid #111;border-radius:44px;box-shadow:0 20px 50px rgba(0,0,0,.28);overflow:hidden}
+  .phone main{height:100%;overflow-y:auto}
+}
+</style>
+</head>
+<body>
+<div class="phone">
+<main>
+  <header class="top">
+    <h1>월급 시급 계산기</h1>
+  </header>
+
+  <section class="result" id="sec-result" aria-live="polite">
+    <small>내 시급</small>
+    <div class="big"><span id="hourly">0</span><span class="unit">원</span></div>
+    <div class="hint" id="basis"></div>
+  </section>
+
+  <section class="grid" aria-label="환산 결과">
+    <div class="mini"><b id="daily">0</b><span>일급</span></div>
+    <div class="mini"><b id="weekly">0</b><span>주급</span></div>
+    <div class="mini"><b id="mhours">0</b><span>월 기준 시간</span></div>
+    <div class="mini"><b id="yearly">0</b><span>연봉</span></div>
+  </section>
+
+  <section class="cmp" id="sec-min" aria-label="최저시급 비교">
+    <div><span>2026년 최저시급 10,320원</span><strong id="c26"></strong></div>
+    <div><span>2027년 최저시급 10,700원</span><strong id="c27"></strong></div>
+  </section>
+
+  <section class="panel" id="sec-input" aria-label="월급과 근무 입력">
+    <div>
+      <label for="pay">월급 (세전, 아래 3개의 합)</label>
+      <div class="field"><input id="pay" readonly aria-readonly="true" value="3,000,000"><em>원</em></div>
+      <div class="parts">
+        <p class="note">월급 내역: 아래 3개를 더한 값이 위 월급에 표시됩니다.</p>
+        <div class="prow"><label for="b1">기본급</label><div class="field"><input id="b1" class="part" inputmode="numeric" autocomplete="off" value="2,000,000"><em>원</em></div></div>
+        <div class="prow"><label for="b2">기본급화수당</label><div class="field"><input id="b2" class="part" inputmode="numeric" autocomplete="off" value="700,000"><em>원</em></div></div>
+        <div class="prow"><label for="b3">연봉상여 (월)</label><div class="field"><input id="b3" class="part" inputmode="numeric" autocomplete="off" value="300,000"><em>원</em></div></div>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="hpd">하루 근무</label>
+        <div class="field"><input id="hpd" inputmode="decimal" autocomplete="off" value="8"><em>시간</em></div>
+      </div>
+      <div>
+        <label for="dpw">일주일 근무</label>
+        <div class="field"><input id="dpw" inputmode="numeric" autocomplete="off" value="5"><em>일</em></div>
+      </div>
+    </div>
+    <div class="sw">
+      <p>주휴수당 포함<small>월급에 주휴수당이 들어 있으면 켜세요</small></p>
+      <button type="button" class="toggle" id="ju" role="switch" aria-checked="true" aria-label="주휴수당 포함"></button>
+    </div>
+    <div>
+      <label for="ot">월 연장·야근 시간 (선택)</label>
+      <div class="field"><input id="ot" inputmode="decimal" autocomplete="off" value="0"><em>시간</em></div>
+    </div>
+  </section>
+
+  <section class="panel" id="sec-extra" aria-label="휴일야간수당">
+    <h2>이번 달 휴일·야간수당</h2>
+    <div class="row">
+      <div><label for="ho">휴일 근무</label><div class="field"><input id="ho" inputmode="decimal" autocomplete="off" value="0"><em>시간</em></div></div>
+      <div><label for="hox">그 중 8시간 초과</label><div class="field"><input id="hox" inputmode="decimal" autocomplete="off" value="0"><em>시간</em></div></div>
+    </div>
+    <div><label for="nt">야간 근무 (오후 10시~오전 6시)</label><div class="field"><input id="nt" inputmode="decimal" autocomplete="off" value="0"><em>시간</em></div></div>
+    <div class="cmp">
+      <div><span>휴일수당</span><strong id="x_ho">0원</strong></div>
+      <div><span>야간수당</span><strong id="x_nt">0원</strong></div>
+      <div><span><b>추가수당 합계</b></span><strong id="x_tot">0원</strong></div>
+    </div>
+    <p class="note">휴일수당은 시급의 1.5배(8시간 초과분은 2배), 야간수당은 시급의 0.5배입니다. 5인 이상 사업장 기준이고, 휴일·야간이 겹치면 각각 더합니다.</p>
+  </section>
+
+  <p class="note">처음 보이는 숫자는 예시입니다. 월급제는 월급 ÷ 월 기준 시간으로 계산하고, 주 40시간이면 209시간입니다. 연장·야근 시간은 시급의 1.5배로 계산해 월급에서 나눕니다. 참고용이며 실제 급여는 근로계약서를 따릅니다.</p>
+</main>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var W = 365 / 7 / 12; // 한 달 평균 주 수
+
+  function num(s) {
+    var n = parseFloat(String(s).replace(/,/g, ''));
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+  function won(n) { return Math.round(n).toLocaleString('ko-KR'); }
+
+  /* ---------- 입력 검사: 입력하는 순간, 틀리면 칸 아래에 이유 한 줄 ---------- */
+  var RULES = [
+    { id: 'hpd', dec: true, req: true,  ok: function (v) { return v > 0 && v <= 24; }, msg: '하루 근무는 0보다 크고 24시간 이하로 입력하세요.' },
+    { id: 'dpw', dec: false, req: true, ok: function (v) { return v >= 1 && v <= 7; },  msg: '일주일 근무는 1~7일 사이 숫자로 입력하세요.' },
+    { id: 'ot',  dec: true, req: false, ok: function (v) { return v >= 0 && v <= 200; }, msg: '연장·야근은 0~200시간 사이로 입력하세요.' },
+    { id: 'ho',  dec: true, req: false, ok: function (v) { return v >= 0 && v <= 200; }, msg: '휴일 근무는 0~200시간 사이로 입력하세요.' },
+    { id: 'hox', dec: true, req: false, ok: function (v) { return v >= 0 && v <= num($('ho').value); }, msg: '8시간 초과 시간은 휴일 근무 시간보다 클 수 없어요.' },
+    { id: 'nt',  dec: true, req: false, ok: function (v) { return v >= 0 && v <= 200; }, msg: '야간 근무는 0~200시간 사이로 입력하세요.' }
+  ];
+  var partErr = {};
+
+  // 칸마다 오류 문장 자리를 만들고 입력칸과 이어 줌
+  function makeErr(id) {
+    var input = $(id), p = document.createElement('p');
+    p.className = 'err'; p.id = 'e_' + id; p.setAttribute('aria-live', 'polite');
+    input.closest('.field').insertAdjacentElement('afterend', p);
+    input.setAttribute('aria-describedby', p.id);
+  }
+  RULES.forEach(function (r) { makeErr(r.id); });
+  ['b1', 'b2', 'b3'].forEach(makeErr);
+
+  function setErr(id, msg) {
+    $('e_' + id).textContent = msg || '';
+    if (msg) $(id).setAttribute('aria-invalid', 'true'); else $(id).removeAttribute('aria-invalid');
+  }
+  function check(r) {
+    var raw = $(r.id).value.trim();
+    if (raw === '') return r.req ? '값을 입력하세요.' : '';
+    if (!(r.dec ? /^\d*\.?\d+$|^\d+\.?$/ : /^\d+$/).test(raw)) return r.dec ? '숫자로 입력하세요. (소수점 가능)' : '숫자만 입력하세요.';
+    return r.ok(parseFloat(raw)) ? '' : r.msg;
+  }
+  function validateAll() {
+    var ok = true;
+    RULES.forEach(function (r) { var m = check(r); setErr(r.id, m); if (m) ok = false; });
+    Object.keys(partErr).forEach(function (k) { if (partErr[k]) ok = false; });
+    return ok;
+  }
+
+  /* ---------- 계산 ---------- */
+  function cmp(el, h, min) {
+    if (!h) { el.textContent = '-'; el.className = ''; return; }
+    var d = h - min;
+    el.textContent = (d >= 0 ? '+' : '-') + won(Math.abs(d)) + '원 ' + (d >= 0 ? '이상' : '부족');
+    el.className = d >= 0 ? 'ok' : 'no';
+  }
+  function blank() {
+    ['hourly', 'daily', 'weekly', 'mhours', 'yearly', 'x_ho', 'x_nt', 'x_tot'].forEach(function (id) { $(id).textContent = '-'; });
+    $('basis').textContent = '입력값을 확인하세요';
+    cmp($('c26'), 0, 0); cmp($('c27'), 0, 0);
+  }
+  function calc() {
+    if (!validateAll()) { blank(); return; }
+    var pay = num($('pay').value), hpd = num($('hpd').value),
+        dpw = num($('dpw').value), ot = num($('ot').value);
+    var ju = $('ju').getAttribute('aria-checked') === 'true';
+    var wk = hpd * dpw;                                          // 주 근무시간
+    var juHours = (ju && wk >= 15) ? Math.min(wk, 40) / 5 : 0;   // 주휴시간
+    var mh = Math.round((wk + juHours) * W);                     // 월 기준 시간 (주 40시간이면 209)
+    var denom = mh + 1.5 * ot;
+    var h = (pay && denom) ? pay / denom : 0;
+
+    $('hourly').textContent = h ? won(h) : '0';
+    $('daily').textContent = h ? won(h * hpd) + '원' : '-';
+    $('weekly').textContent = h ? won(h * (wk + juHours)) + '원' : '-';
+    $('mhours').textContent = mh ? mh + '시간' : '-';
+    $('yearly').textContent = pay ? won(pay * 12) + '원' : '-';
+    $('basis').textContent = h
+      ? '월급 ' + won(pay) + '원 ÷ ' + (ot ? mh + '시간 + 연장 환산 ' + (1.5 * ot) + '시간' : mh + '시간')
+      : '월급과 근무시간을 입력하세요';
+
+    cmp($('c26'), h, 10320);
+    cmp($('c27'), h, 10700);
+
+    var ho = num($('ho').value), hox = Math.min(num($('hox').value), ho), nt = num($('nt').value);
+    var xh = h * (ho * 1.5 + hox * 0.5), xn = h * nt * 0.5;
+    $('x_ho').textContent = won(xh) + '원';
+    $('x_nt').textContent = won(xn) + '원';
+    $('x_tot').textContent = won(xh + xn) + '원';
+  }
+
+  /* ---------- 월급 = 기본급 + 기본급화수당 + 연봉상여 ---------- */
+  function sumParts() {
+    var s = 0;
+    document.querySelectorAll('.part').forEach(function (p) { s += num(p.value); });
+    $('pay').value = s ? Number(s).toLocaleString('ko-KR') : '0';
+    calc();
+  }
+  document.querySelectorAll('.part').forEach(function (p) {
+    p.addEventListener('input', function (e) {
+      var raw = e.target.value, digits = raw.replace(/[^0-9]/g, '');
+      var bad = raw.replace(/,/g, '') !== digits;
+      e.target.value = digits ? Number(digits).toLocaleString('ko-KR') : '';
+      setErr(e.target.id, bad ? '숫자만 입력할 수 있어요. 숫자가 아닌 글자는 지웠어요.' : '');
+      sumParts();
+    });
+  });
+  ['hpd', 'dpw', 'ot', 'ho', 'hox', 'nt'].forEach(function (id) { $(id).addEventListener('input', calc); });
+
+  $('ju').addEventListener('click', function () {
+    this.setAttribute('aria-checked', this.getAttribute('aria-checked') === 'true' ? 'false' : 'true');
+    calc();
+  });
+
+  sumParts();
+})();
+</script>
+</body>
+</html>
